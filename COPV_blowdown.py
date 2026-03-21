@@ -5,17 +5,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
-"""Intializing Data Tables"""
+"""Intializing Variables"""
 
 
 #Tank Data Tables
 fueltank_pressure_data = []
 loxtank_pressure_data = []
 time_data = []
-#==============#
-#===INITIAL====#
-#==============#
-
 
 #PERFORMANCE PARAMETERS
 fluid = 'Nitrogen'
@@ -25,8 +21,6 @@ P_SET = 150 * 6894.76    #psi --> Pa
 UPPER_DEAD = 3 * 6894.76 #deadband upper limit
 LOWER_DEAD = 2 * 6894.76 #deadband lower limit
 BURN_DURATION = 41       #s
-
-
 
 
 #COPV#
@@ -58,7 +52,7 @@ in Cool Prop. What does saturation pressure even mean?
 
 
 """
-T_OTANK = 110                  #K                                 #have to do some heat transfer stuff because nitrogen liquifies at 150 psi at 100K 
+T_OTANK = 110                   #K                                 #have to do some heat transfer stuff because nitrogen liquifies at 150 psi at 100K 
 V_OULL = V_OTANK - V_OPROP      #L --> m^3
 RHO_LOX = 1141                  #kg/m^3;
 
@@ -75,7 +69,7 @@ line_ID = 1 * 0.0254
 
 
 #time step (seconds)
-t_step = 0.01
+t_step = 0.001
 
 
 ###########
@@ -164,6 +158,8 @@ def blowdown():
     #i need to initialize states where we are checking whether one, the other, or both are open at the same time
     FBANG_BANG_OPEN = False
     OBANG_BANG_OPEN = False
+    fuel_delay = 0
+    lox_delay = 0
 
     fbng_bng_actuations = 0
     fdrop_pressure = 0
@@ -173,8 +169,6 @@ def blowdown():
     odrop_pressure = 0
     oabove_pressure = 0
    
-   
-
 
     #caluculate intial constant entropy based on our initial P and T
     s_constant = CP.PropsSI('S', 'P', COPV_Pi, 'T', COPV_Ti, fluid)
@@ -265,28 +259,42 @@ def blowdown():
 
         ### VALVE STATE LOGIC ####
 
+        #two of these things could happen at the same time, need to figure out what happens then
 
         #if the tank pressure is below the deadband and the bang bang valve is stil closed, command open
         if ftank_pressure <= (P_SET - LOWER_DEAD) and not FBANG_BANG_OPEN:
-            FBANG_BANG_OPEN = True
-            fbng_bng_actuations += 1
-            fdrop_pressure += 1
+            fuel_delay += 1
+            if fuel_delay == 75:
+                FBANG_BANG_OPEN = True
+                fbng_bng_actuations += 1
+                fdrop_pressure += 1
+                fuel_delay = 0
         #if the tank pressure is above the deadband and the bang bang valve is still open, close it
         elif ftank_pressure >= (P_SET + UPPER_DEAD) and FBANG_BANG_OPEN:
-            FBANG_BANG_OPEN = False
-            fbng_bng_actuations += 1
-            fabove_pressure += 1
+            fuel_delay += 1
+            if fuel_delay == 75: 
+                FBANG_BANG_OPEN = False
+                fbng_bng_actuations += 1
+                fabove_pressure += 1
+                fuel_delay == 0
 
         #evaluated separately - same as fuel logic
         if otank_pressure <= (P_SET - LOWER_DEAD) and not OBANG_BANG_OPEN:
-            OBANG_BANG_OPEN = True
-            obng_bng_actuations += 1
-            odrop_pressure += 1
+            lox_delay += 1
+            if lox_delay == 75: 
+                OBANG_BANG_OPEN = True
+                obng_bng_actuations += 1
+                odrop_pressure += 1
+                fuel_delay = 0
 
         elif otank_pressure >= (P_SET + UPPER_DEAD) and OBANG_BANG_OPEN:
-            OBANG_BANG_OPEN = False
-            obng_bng_actuations += 1
-            oabove_pressure += 1    
+            lox_delay += 1
+            if lox_delay == 75:
+                OBANG_BANG_OPEN = False
+                obng_bng_actuations += 1
+                oabove_pressure += 1
+                lox_delay == 0; 
+                
            
         #bang bang is closed at the start. We drop below our set pressure and command bang bang open, thats one actuation
         #bang bang valve intially release massive amounts of pressure into the system, we are way past our deadband.
@@ -348,8 +356,6 @@ def blowdown():
             print(f"Bang Bang Actuations: {fbng_bng_actuations}")
             print(f"Tank Pressure: {ftank_pressure / 6894.76}")
             print(f"Tank Mass: {F_tank_Mi} kg")
-
-
             print(f"Dropped Below Set Pressure {fdrop_pressure} times")
             print(f"Shot Above Set Pressure {fabove_pressure} times")
 
@@ -360,8 +366,6 @@ def blowdown():
             print(f"Bang Bang Actuations: {obng_bng_actuations}")
             print(f"Tank Pressure: {otank_pressure / 6894.76}")
             print(f"Tank Mass: {O_tank_Mi} kg")
-
-
             print(f"Dropped Below Set Pressure {odrop_pressure} times")
             print(f"Shot Above Set Pressure {oabove_pressure} times")
 
