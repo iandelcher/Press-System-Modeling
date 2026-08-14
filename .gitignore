@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+
+# Generated simulation cache (rebuilt by blowdown_viz.py, keyed on a
+# hash of the input parameters -- churns on every run)
+blowdown_history.npz
+
+# Headless render artifacts
+frame_*.png
+_headless_test.py
+
+# OS / editor
+.DS_Store
+Thumbs.db
